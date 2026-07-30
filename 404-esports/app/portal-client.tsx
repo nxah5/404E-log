@@ -292,6 +292,42 @@ function comma(value: number) {
   return new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value);
 }
 
+async function portalRequest<T>(init?: RequestInit) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch("/api/portal", {
+      cache: "no-store",
+      ...init,
+    });
+    const body = await response.text();
+    let payload: T & { error?: string };
+    try {
+      payload = (body ? JSON.parse(body) : {}) as T & { error?: string };
+    } catch {
+      if (
+        response.status === 404 &&
+        body.trim().toLowerCase() === "not found" &&
+        attempt < 2
+      ) {
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, 700 * (attempt + 1)),
+        );
+        continue;
+      }
+      throw new Error(
+        response.status === 404
+          ? "Render 서버가 시작 중입니다. 잠시 후 다시 시도해 주세요."
+          : "서버 응답을 확인하지 못했습니다.",
+      );
+    }
+    if (response.status === 401) {
+      window.location.replace("/login");
+      throw new Error(payload.error ?? "로그인이 필요합니다.");
+    }
+    return { response, payload };
+  }
+  throw new Error("Render 서버가 시작 중입니다. 잠시 후 다시 시도해 주세요.");
+}
+
 function mapImage(mapName: string) {
   const file = mapFiles[mapName] ?? "erangel";
   return `/maps/${file}.${file === "rondo" ? "jpg" : "png"}`;
@@ -367,8 +403,7 @@ export default function PortalClient() {
   const [selectedDay, setSelectedDay] = useState(dateKey(today));
 
   const loadPortal = useCallback(async () => {
-    const response = await fetch("/api/portal", { cache: "no-store" });
-    const payload = (await response.json()) as PortalData & { error?: string };
+    const { response, payload } = await portalRequest<PortalData>();
     if (!response.ok) throw new Error(payload.error ?? "팀 데이터를 불러오지 못했습니다.");
     setData(payload);
     setSelectedPlayerId((current) =>
@@ -397,18 +432,22 @@ export default function PortalClient() {
 
   useEffect(() => {
     let mounted = true;
-    fetch("/api/portal", { cache: "no-store" })
-      .then(async (response) => {
-        const payload = (await response.json()) as PortalData & { error?: string };
-        if (!response.ok) throw new Error(payload.error ?? "팀 데이터를 불러오지 못했습니다.");
+    portalRequest<PortalData>()
+      .then(({ response, payload }) => {
+        if (!response.ok) {
+          throw new Error(payload.error ?? "팀 데이터를 불러오지 못했습니다.");
+        }
         if (!mounted) return;
         setData(payload);
         setSelectedPlayerId(payload.players[0]?.id ?? null);
-        setSelectedMatchKey(payload.matches[0] ? matchKey(payload.matches[0]) : "");
+        setSelectedMatchKey(
+          payload.matches[0] ? matchKey(payload.matches[0]) : "",
+        );
         setSelectedAnalysisAccountId(
-          payload.matches[0]?.teammates.find((mate) => mate.isTracked)?.accountId ??
+          payload.matches[0]?.teammates.find((mate) => mate.isTracked)
+            ?.accountId ??
             payload.matches[0]?.teammates[0]?.accountId ??
-            ""
+            "",
         );
       })
       .catch((reason: Error) => {
@@ -420,7 +459,7 @@ export default function PortalClient() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [loadPortal]);
 
   const runAction = async (
     action: string,
@@ -431,19 +470,18 @@ export default function PortalClient() {
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/portal", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, data: actionData }),
-      });
-      const payload = (await response.json()) as {
+      const { response, payload } = await portalRequest<{
         error?: string;
         synced?: number;
         available?: number;
         failed?: number;
         retentionDays?: number;
         limit?: number;
-      };
+      }>({
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, data: actionData }),
+      });
       if (!response.ok) throw new Error(payload.error ?? "작업을 완료하지 못했습니다.");
       await loadPortal();
       setNotice(

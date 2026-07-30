@@ -38,7 +38,7 @@ Render의 로컬 파일에 운영 데이터를 저장하지 않기 때문에 재
 복사한 주소는 다음과 비슷하며 호스트명에 `-pooler`가 포함되어야 합니다.
 
 ```text
-postgresql://USER:PASSWORD@ENDPOINT-pooler.REGION.aws.neon.tech/neondb?sslmode=require
+postgresql://USER:PASSWORD@ENDPOINT-pooler.REGION.aws.neon.tech/neondb?sslmode=verify-full
 ```
 
 이 앱은 최초 연결 시 필요한 테이블과 인덱스를 자동 생성합니다. Neon SQL Editor에서 별도 SQL을 실행할 필요는 없습니다.
@@ -212,7 +212,8 @@ Render → 서비스 → **Environment**에서 `MASTER_LOGIN_ID`와
 
 - Neon 프로젝트가 활성 상태인지 확인합니다.
 - pooled 연결 문자열의 호스트에 `-pooler`가 있는지 확인합니다.
-- 연결 문자열에 `sslmode=require`가 있는지 확인합니다.
+- 연결 문자열에 `sslmode=verify-full`이 있는지 확인합니다. Neon이
+  `sslmode=require` 주소를 제공해도 앱이 실행 시 `verify-full`로 강화합니다.
 - Render 로그에서 PostgreSQL 오류 메시지를 확인합니다.
 
 ### PUBG 선수 등록이나 동기화 실패

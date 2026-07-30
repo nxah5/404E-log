@@ -1,5 +1,11 @@
+import PortalClient from "./portal-client";
+import { currentSessionUser } from "../lib/auth";
 import { redirect } from "next/navigation";
 
-export default function Home() {
-  redirect("/login");
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const user = await currentSessionUser();
+  if (!user) redirect("/login");
+  return <PortalClient />;
 }

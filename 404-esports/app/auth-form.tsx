@@ -1,6 +1,40 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
+
+async function loginRequest(values: Record<string, FormDataEntryValue>) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(values),
+    });
+    const body = await response.text();
+    let payload: { error?: string } = {};
+    try {
+      payload = body ? (JSON.parse(body) as { error?: string }) : {};
+    } catch {
+      if (
+        response.status === 404 &&
+        body.trim().toLowerCase() === "not found" &&
+        attempt < 2
+      ) {
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, 700 * (attempt + 1)),
+        );
+        continue;
+      }
+      throw new Error(
+        response.status === 404
+          ? "Render 서버가 시작 중입니다. 잠시 후 다시 로그인해 주세요."
+          : "로그인 서버의 응답을 확인하지 못했습니다.",
+      );
+    }
+    return { response, payload };
+  }
+  throw new Error("Render 서버가 시작 중입니다. 잠시 후 다시 로그인해 주세요.");
+}
 
 export default function AuthForm({
   configurationError = "",
@@ -18,16 +52,11 @@ export default function AuthForm({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(values),
-      });
-      const payload = (await response.json()) as { error?: string };
+      const { response, payload } = await loginRequest(values);
       if (!response.ok) {
         throw new Error(payload.error ?? "로그인을 완료하지 못했습니다.");
       }
-      window.location.href = "/404Esports";
+      window.location.replace("/");
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "요청을 완료하지 못했습니다.",
@@ -39,13 +68,13 @@ export default function AuthForm({
 
   return (
     <main className="auth-page">
-      <a className="auth-brand" href="/404Esports">
+      <Link className="auth-brand" href="/">
         <span className="brand-mark">4E</span>
         <span className="brand-copy">
           <strong>404 ESPORTS</strong>
           <small>PUBG TEAM WORKSTATION</small>
         </span>
-      </a>
+      </Link>
 
       <section className="auth-panel">
         <div className="auth-panel-copy">

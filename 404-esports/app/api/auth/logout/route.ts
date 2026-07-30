@@ -8,7 +8,7 @@ import { requireSameOrigin } from "../../../../lib/portal";
 async function logout(request: Request, redirectTo: boolean) {
   await revokeSession(sessionTokenFromRequest(request));
   const response = redirectTo
-    ? Response.redirect(new URL("/404Esports", request.url), 303)
+    ? Response.redirect(new URL("/login", request.url), 303)
     : Response.json({ ok: true });
   response.headers.append("Set-Cookie", expiredSessionCookie());
   return response;

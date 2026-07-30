@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   const user = await currentSessionUser();
-  if (user) redirect("/404Esports");
+  if (user) redirect("/");
 
   let configurationError = "";
   try {

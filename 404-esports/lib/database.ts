@@ -11,7 +11,18 @@ type GlobalDatabase = typeof globalThis & {
 const globalDatabase = globalThis as GlobalDatabase;
 
 function databaseUrl() {
-  return process.env.DATABASE_URL?.trim() ?? "";
+  const value = process.env.DATABASE_URL?.trim() ?? "";
+  if (!value) return "";
+  try {
+    const parsed = new URL(value);
+    const sslMode = parsed.searchParams.get("sslmode");
+    if (sslMode && ["prefer", "require", "verify-ca"].includes(sslMode)) {
+      parsed.searchParams.set("sslmode", "verify-full");
+    }
+    return parsed.toString();
+  } catch {
+    return value;
+  }
 }
 
 export function isDatabaseConfigured() {
