@@ -68,7 +68,12 @@ test("ships Render, Neon and app-owned member authentication", async () => {
   assert.match(page, /초기 비밀번호/);
   assert.match(page, /훈련 평가/);
   assert.match(page, /add_training_evaluation/);
+  assert.match(page, /normalizePortalDates/);
+  assert.match(page, /submitEventForm/);
+  assert.match(page, /setSelectedDay\(eventDate\)/);
   assert.match(route, /register_player/);
+  assert.match(route, /event_date::text AS eventDate/);
+  assert.match(route, /to_char\(start_time, 'HH24:MI'\) AS startTime/);
   assert.match(route, /sync_player/);
   assert.match(route, /selectRecentMatchIds/);
   assert.match(route, /RECENT_MATCH_LIMIT/);

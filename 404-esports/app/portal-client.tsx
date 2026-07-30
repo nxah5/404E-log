@@ -328,6 +328,21 @@ async function portalRequest<T>(init?: RequestInit) {
   throw new Error("Render 서버가 시작 중입니다. 잠시 후 다시 시도해 주세요.");
 }
 
+function normalizePortalDates(payload: PortalData): PortalData {
+  return {
+    ...payload,
+    events: payload.events.map((event) => ({
+      ...event,
+      eventDate: String(event.eventDate).slice(0, 10),
+      startTime: String(event.startTime).slice(0, 5),
+    })),
+    trainingLogs: payload.trainingLogs.map((log) => ({
+      ...log,
+      logDate: String(log.logDate).slice(0, 10),
+    })),
+  };
+}
+
 function mapImage(mapName: string) {
   const file = mapFiles[mapName] ?? "erangel";
   return `/maps/${file}.${file === "rondo" ? "jpg" : "png"}`;
@@ -405,27 +420,29 @@ export default function PortalClient() {
   const loadPortal = useCallback(async () => {
     const { response, payload } = await portalRequest<PortalData>();
     if (!response.ok) throw new Error(payload.error ?? "팀 데이터를 불러오지 못했습니다.");
-    setData(payload);
+    const normalized = normalizePortalDates(payload);
+    setData(normalized);
     setSelectedPlayerId((current) =>
-      current && payload.players.some((player) => player.id === current)
+      current && normalized.players.some((player) => player.id === current)
         ? current
-        : payload.players[0]?.id ?? null
+        : normalized.players[0]?.id ?? null
     );
     setSelectedMatchKey((current) =>
-      current && payload.matches.some((match) => matchKey(match) === current)
+      current && normalized.matches.some((match) => matchKey(match) === current)
         ? current
-        : payload.matches[0]
-          ? matchKey(payload.matches[0])
+        : normalized.matches[0]
+          ? matchKey(normalized.matches[0])
           : ""
     );
     setSelectedAnalysisAccountId((current) =>
       current &&
-      payload.matches.some((match) =>
+      normalized.matches.some((match) =>
         match.teammates.some((mate) => mate.accountId === current)
       )
         ? current
-        : payload.matches[0]?.teammates.find((mate) => mate.isTracked)?.accountId ??
-          payload.matches[0]?.teammates[0]?.accountId ??
+        : normalized.matches[0]?.teammates.find((mate) => mate.isTracked)
+            ?.accountId ??
+          normalized.matches[0]?.teammates[0]?.accountId ??
           ""
     );
   }, []);
@@ -438,15 +455,16 @@ export default function PortalClient() {
           throw new Error(payload.error ?? "팀 데이터를 불러오지 못했습니다.");
         }
         if (!mounted) return;
-        setData(payload);
-        setSelectedPlayerId(payload.players[0]?.id ?? null);
+        const normalized = normalizePortalDates(payload);
+        setData(normalized);
+        setSelectedPlayerId(normalized.players[0]?.id ?? null);
         setSelectedMatchKey(
-          payload.matches[0] ? matchKey(payload.matches[0]) : "",
+          normalized.matches[0] ? matchKey(normalized.matches[0]) : "",
         );
         setSelectedAnalysisAccountId(
-          payload.matches[0]?.teammates.find((mate) => mate.isTracked)
+          normalized.matches[0]?.teammates.find((mate) => mate.isTracked)
             ?.accountId ??
-            payload.matches[0]?.teammates[0]?.accountId ??
+            normalized.matches[0]?.teammates[0]?.accountId ??
             "",
         );
       })
@@ -598,6 +616,21 @@ export default function PortalClient() {
     const values = Object.fromEntries(form.entries());
     const ok = await runAction(action, values, success);
     if (ok) setModal(null);
+  };
+
+  const submitEventForm = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
+    const eventDate = String(values.eventDate ?? "").slice(0, 10);
+    const ok = await runAction("add_event", values, "일정을 저장했습니다.");
+    if (!ok) return;
+    const target = new Date(`${eventDate}T00:00:00`);
+    if (!Number.isNaN(target.getTime())) {
+      setCursor(new Date(target.getFullYear(), target.getMonth(), 1));
+      setSelectedDay(eventDate);
+    }
+    setModal(null);
+    window.requestAnimationFrame(() => navigateTo("calendar"));
   };
 
   const submitInlineForm = async (
@@ -1839,7 +1872,7 @@ export default function PortalClient() {
       {modal === "event" && (
         <ModalFrame title="새 일정 추가" eyebrow="SCHEDULE CONTROL" onClose={() => setModal(null)}>
           <p className="modal-copy">대회, 스크림, 팀 훈련을 공용 캘린더에 등록합니다.</p>
-          <form onSubmit={(event) => submitForm(event, "add_event", "일정을 저장했습니다.")}>
+          <form onSubmit={submitEventForm}>
             <label className="field full"><span>일정명</span><input name="title" placeholder="예: KR 아마추어 스크림 SET B" required /></label>
             <label className="field"><span>날짜</span><input name="eventDate" type="date" defaultValue={selectedDay} required /></label>
             <label className="field"><span>시작 시간</span><input name="startTime" type="time" defaultValue="20:00" required /></label>

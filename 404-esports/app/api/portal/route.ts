@@ -184,14 +184,15 @@ async function loadPortal(user: Awaited<ReturnType<typeof authenticate>>) {
       .all<ParticipantRow>(),
     db
       .prepare(
-        `SELECT id, title, event_date AS eventDate, start_time AS startTime,
+        `SELECT id, title, event_date::text AS eventDate,
+          to_char(start_time, 'HH24:MI') AS startTime,
           event_type AS eventType, owner, map, notes, created_at AS createdAt
          FROM events ORDER BY event_date ASC, start_time ASC, id ASC`
       )
       .all(),
     db
       .prepare(
-        `SELECT id, player, log_date AS logDate, category, duration, matches,
+        `SELECT id, player, log_date::text AS logDate, category, duration, matches,
           kills, damage, rating, focus, note, user_id AS userId,
           player_id AS playerId, source, start_match_id AS startMatchId,
           end_match_id AS endMatchId, calculation_json AS calculationJson,
