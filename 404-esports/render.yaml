@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: 404-esports-workstation
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm run build
+    startCommand: pnpm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBG_API_KEY
+        sync: false
+      - key: MASTER_LOGIN_ID
+        sync: false
+      - key: MASTER_PASSWORD
+        sync: false
+      - key: MASTER_DISPLAY_NAME
+        value: 404 MASTER
+      - key: SESSION_DAYS
+        value: "7"
+      - key: PG_POOL_MAX
+        value: "5"
